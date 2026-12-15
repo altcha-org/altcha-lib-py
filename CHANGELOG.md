@@ -4,6 +4,19 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Security
+
+- `v1.verify_server_signature` (also exported as `verify_server_signature_v1` and, under
+  its old name, from `altcha.altcha`) ignored the signed `verified` value: a validly signed
+  payload whose `verificationData` said `verified=false`, or had no `verified`, passed once
+  the client set the unsigned outer `"verified"` field to `true`. The signed `verified` must
+  now be `true` or `1`, and `data.verified` reports it (was the outer field). The v2
+  `verify_server_signature` is not affected.
+- `v1.verify_server_signature` and `v1.verify_solution` compare signatures in constant time
+  (`hmac.compare_digest`).
+
 ## [2.5.0] - 2026-11-21
 
 ### Security

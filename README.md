@@ -403,7 +403,9 @@ Creates a new v1 challenge.
 
 Verifies a server signature with the v1 API. Returns `(verified, data, error)`, where `data`
 exposes the known fields (`classification`, `expire`, `fields`, `fieldsHash`, `score`, …)
-as attributes. Prefer `verify_server_signature`.
+as attributes. `verified` requires a valid signature, an unexpired `expire`, and `verified`
+set to `true` (or `1`) in both the payload and the signed verification data. Prefer
+`verify_server_signature`.
 
 #### `verify_solution_v1(payload, hmac_secret, check_expires) → (bool, str | None)`
 

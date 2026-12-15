@@ -427,6 +427,57 @@ class TestALTCHA(unittest.TestCase):
         self.assertIsNone(error)
         self.assertFalse(is_valid)
 
+    def test_rejects_signed_not_verified(self):
+        # A validly signed rejection must not pass once the client sets the unsigned
+        # outer `verified` field to True.
+        expire_time = int(time.time()) + 600
+        for verified_param in (
+            "&verified=false",
+            "&verified=0",
+            "&verified=no",
+            "&verified=",
+            "",
+        ):
+            with self.subTest(verified_param=verified_param):
+                verification_data = (
+                    f"classification=BAD&expire={expire_time}{verified_param}"
+                )
+                hash_obj = hash_algorithm("SHA-256")
+                hash_obj.update(verification_data.encode())
+                signature = hmac_hex("SHA-256", hash_obj.digest(), self.hmac_key)
+                payload = {
+                    "algorithm": "SHA-256",
+                    "verificationData": verification_data,
+                    "signature": signature,
+                    "verified": True,
+                }
+                payload_encoded = base64.b64encode(
+                    json.dumps(payload).encode()
+                ).decode()
+
+                is_valid, data, error = verify_server_signature(
+                    payload_encoded, self.hmac_key
+                )
+
+                self.assertIsNone(error)
+                self.assertFalse(is_valid)
+                self.assertIsNone(data)
+
+    def test_non_string_signature(self):
+        expire_time = int(time.time()) + 600
+        payload = {
+            "algorithm": "SHA-256",
+            "verificationData": f"expire={expire_time}&verified=true",
+            "signature": 123,
+            "verified": True,
+        }
+        payload_encoded = base64.b64encode(json.dumps(payload).encode()).decode()
+
+        is_valid, _, error = verify_server_signature(payload_encoded, self.hmac_key)
+
+        self.assertIsNone(error)
+        self.assertFalse(is_valid)
+
     def test_expired_payload(self):
         expire_time = int(time.time()) - 600  # 10 minutes ago
         verification_data = (

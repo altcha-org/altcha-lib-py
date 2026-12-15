@@ -581,8 +581,18 @@ def verify_solution(
     expected_signature = hmac_hex(algorithm, expected_challenge.encode(), hmac_key)
 
     return (
-        expected_challenge == p["challenge"] and expected_signature == p["signature"]
+        _constant_time_equal(expected_challenge, p["challenge"])
+        and _constant_time_equal(expected_signature, p["signature"])
     ), None
+
+
+def _constant_time_equal(a: object, b: object) -> bool:
+    """Constant-time string comparison; ``False`` if either side is not a string."""
+    if not isinstance(a, str) or not isinstance(b, str):
+        return False
+    return hmac.compare_digest(
+        a.encode("utf-8", "surrogatepass"), b.encode("utf-8", "surrogatepass")
+    )
 
 
 def extract_params(payload: PayloadType) -> dict[str, list[str]]:
@@ -691,7 +701,14 @@ def verify_server_signature(
     if expire <= now:
         return False, None, "Altcha payload expired"
 
-    is_valid = (signature == expected_signature) and verified
+    # The HMAC covers only verification_data: the outer `verified` is client-controlled,
+    # so the signed `verified` must say `true` (or `1`) as well.
+    signed_verified = params.get("verified", [""])[0] in ("true", "1")
+    is_valid = (
+        bool(verified)
+        and signed_verified
+        and _constant_time_equal(signature, expected_signature)
+    )
     known_keys = {
         "classification",
         "country",
@@ -717,7 +734,7 @@ def verify_server_signature(
         reasons=params.get("reasons", [""])[0].split(","),
         score=float(params.get("score", ["0"])[0]),
         time=int(params.get("time", ["0"])[0]),
-        verified=verified,
+        verified=signed_verified,
     )
 
     for key, value in params.items():
